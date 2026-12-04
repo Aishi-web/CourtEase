@@ -34,7 +34,7 @@ function Reservations() {
       }
 
       const response = await fetch(
-        'http://localhost:5000/api/reservations/admin/all',
+        'http://https://courtease-production.up.railway.app/api/reservations/admin/all',
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -74,7 +74,7 @@ function Reservations() {
       const token = localStorage.getItem('courtease_token');
 
       const response = await fetch(
-        `http://localhost:5000/api/reservations/admin/${id}/status`,
+        `http://https://courtease-production.up.railway.app/api/reservations/admin/${id}/status`,
         {
           method: 'PATCH',
           headers: {

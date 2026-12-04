@@ -9,7 +9,7 @@ import {
   XCircle
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5000';
+const API_URL = 'http://https://courtease-production.up.railway.app';
 
 function MyReservations() {
   const navigate = useNavigate();

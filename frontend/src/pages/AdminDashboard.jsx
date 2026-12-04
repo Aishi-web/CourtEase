@@ -42,7 +42,7 @@ function AdminDashboard() {
       }
 
       const response = await fetch(
-        'http://localhost:5000/api/reservations/admin/dashboard',
+        'http://https://courtease-production.up.railway.app/api/reservations/admin/dashboard',
         {
           headers: {
             Authorization: `Bearer ${token}`

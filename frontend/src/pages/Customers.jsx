@@ -32,7 +32,7 @@ function Customers() {
       }
 
       const response = await fetch(
-        'http://localhost:5000/api/reservations/admin/customers',
+        'http://https://courtease-production.up.railway.app/api/reservations/admin/customers',
         {
           headers: {
             Authorization: `Bearer ${token}`
