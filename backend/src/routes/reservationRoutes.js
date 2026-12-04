@@ -13,7 +13,8 @@ const {
     updateReservationStatus,
     getAllCourts,
     getCustomerCourts,
-    updateCourtStatus
+    updateCourtStatus,
+    getAllCustomers
 } = require('../controllers/adminController');
 
 const verifyToken = require('../middleware/authMiddleware');
@@ -44,5 +45,9 @@ router.patch('/admin/:id/status', verifyToken, verifyAdmin, updateReservationSta
 router.get('/admin/courts', verifyToken, verifyAdmin, getAllCourts);
 
 router.patch('/admin/courts/:id/status', verifyToken, verifyAdmin, updateCourtStatus);
+
+// Admin Customers Routes
+
+router.get('/admin/customers', verifyToken, verifyAdmin, getAllCustomers);
 
 module.exports = router;

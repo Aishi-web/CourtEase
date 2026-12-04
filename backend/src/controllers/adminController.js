@@ -148,7 +148,6 @@ const getAllCourts = async (req, res) => {
 };
 
 // GET ALL COURTS FOR CUSTOMERS
-// Includes both active and inactive courts.
 const getCustomerCourts = async (req, res) => {
     try {
         const [courts] = await db.execute(
@@ -221,11 +220,42 @@ const updateCourtStatus = async (req, res) => {
     }
 };
 
+// GET ALL CUSTOMERS
+const getAllCustomers = async (req, res) => {
+    try {
+        const [customers] = await db.execute(
+            `SELECT
+                user_id,
+                full_name,
+                email,
+                contact_number,
+                role,
+                created_at
+             FROM users
+             WHERE role = 'customer'
+             ORDER BY created_at DESC`
+        );
+
+        res.status(200).json({
+            message: 'Customers retrieved successfully!',
+            customers
+        });
+
+    } catch (error) {
+        console.error('Get All Customers Error:', error);
+
+        res.status(500).json({
+            message: 'Unable to retrieve customers.'
+        });
+    }
+};
+
 module.exports = {
     getAdminDashboard,
     getAllReservations,
     updateReservationStatus,
     getAllCourts,
     getCustomerCourts,
-    updateCourtStatus
+    updateCourtStatus,
+    getAllCustomers
 };

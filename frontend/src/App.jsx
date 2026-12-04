@@ -9,6 +9,7 @@ import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import Reservations from './pages/Reservations';
 import Courts from './pages/Courts';
+import Customers from './pages/Customers';
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/reservations" element={<Reservations />} />
         <Route path="/admin/courts" element={<Courts />} />
+        <Route path="/admin/customers" element={<Customers />} />
       </Routes>
     </BrowserRouter>
   );

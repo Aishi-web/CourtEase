@@ -162,10 +162,13 @@ function Courts() {
             Courts
           </Link>
 
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 cursor-not-allowed">
+          <Link
+            to="/admin/customers"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-700 transition"
+          >
             <Users size={20} />
             Customers
-          </div>
+          </Link>
         </nav>
 
         <div className="p-4 border-t">
