@@ -331,8 +331,74 @@ const getMyReservations = async (req, res) => {
 };
 
 
+// CANCEL CUSTOMER'S OWN PENDING RESERVATION
+const cancelMyReservation = async (req, res) => {
+    try {
+        const reservationId = Number(req.params.id);
+
+        if (
+            !Number.isInteger(reservationId) ||
+            reservationId < 1
+        ) {
+            return res.status(400).json({
+                message: 'Invalid reservation ID.'
+            });
+        }
+
+        // Check that the reservation belongs to this customer
+        const [reservations] = await db.execute(
+            `SELECT reservation_id, status
+             FROM reservations
+             WHERE reservation_id = ?
+             AND user_id = ?`,
+            [reservationId, req.user.user_id]
+        );
+
+        if (reservations.length === 0) {
+            return res.status(404).json({
+                message: 'Reservation not found.'
+            });
+        }
+
+        if (reservations[0].status !== 'Pending') {
+            return res.status(409).json({
+                message: 'Only pending reservations can be cancelled.'
+            });
+        }
+
+        // Update only if the reservation is still Pending
+        const [result] = await db.execute(
+            `UPDATE reservations
+             SET status = 'Cancelled'
+             WHERE reservation_id = ?
+             AND user_id = ?
+             AND status = 'Pending'`,
+            [reservationId, req.user.user_id]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(409).json({
+                message: 'This reservation can no longer be cancelled.'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Reservation cancelled successfully!'
+        });
+
+    } catch (error) {
+        console.error('Cancel Reservation Error:', error);
+
+        return res.status(500).json({
+            message: 'Unable to cancel reservation.'
+        });
+    }
+};
+
+
 module.exports = {
     createReservation,
     getUnavailableSlots,
-    getMyReservations
+    getMyReservations,
+    cancelMyReservation
 };

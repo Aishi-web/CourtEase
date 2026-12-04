@@ -105,20 +105,31 @@ function Reservations() {
     navigate('/admin/login');
   };
 
+  // Format reservation date using Philippine timezone
   const formatDate = (date) => {
     if (!date) return 'N/A';
 
-    const dateString = typeof date === 'string'
-      ? date.split('T')[0]
-      : new Date(date).toISOString().split('T')[0];
+    let formattedDate;
 
-    const [year, month, day] = dateString.split('-');
+    // Handle date-only values without timezone conversion
+    if (
+      typeof date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ) {
+      const [year, month, day] = date.split('-').map(Number);
 
-    return new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day)
-    ).toLocaleDateString('en-PH', {
+      formattedDate = new Date(year, month - 1, day);
+    } else {
+      // Handle ISO timestamps using Philippine timezone
+      formattedDate = new Date(date);
+    }
+
+    if (Number.isNaN(formattedDate.getTime())) {
+      return 'N/A';
+    }
+
+    return formattedDate.toLocaleDateString('en-PH', {
+      timeZone: 'Asia/Manila',
       month: 'short',
       day: 'numeric',
       year: 'numeric'

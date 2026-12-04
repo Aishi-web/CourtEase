@@ -5,7 +5,8 @@ import {
   Clock,
   MapPin,
   ArrowLeft,
-  RefreshCw
+  RefreshCw,
+  XCircle
 } from 'lucide-react';
 
 const API_URL = 'http://localhost:5000';
@@ -16,6 +17,9 @@ function MyReservations() {
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [cancellingId, setCancellingId] = useState(null);
+  const [sortBy, setSortBy] = useState('newest');
 
   async function loadReservations() {
     const token = localStorage.getItem('courtease_token');
@@ -65,6 +69,55 @@ function MyReservations() {
     loadReservations();
   }, []);
 
+  async function handleCancelReservation(reservationId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to cancel this reservation?'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setCancellingId(reservationId);
+      setError('');
+      setSuccess('');
+
+      const token = localStorage.getItem('courtease_token');
+
+      const response = await fetch(
+        `${API_URL}/api/reservations/my/${reservationId}/cancel`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        localStorage.removeItem('courtease_token');
+        navigate('/login', { replace: true });
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || 'Unable to cancel reservation.'
+        );
+      }
+
+      setSuccess(data.message || 'Reservation cancelled successfully.');
+
+      await loadReservations();
+
+    } catch (err) {
+      setError(err.message || 'Something went wrong.');
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   // FORMAT DATE WITHOUT TIMEZONE CONVERSION
   function formatDate(date) {
     if (!date) return '';
@@ -98,6 +151,50 @@ function MyReservations() {
     });
   }
 
+  // SORT RESERVATIONS
+  function getSortedReservations() {
+    const sorted = [...reservations];
+
+    sorted.sort((a, b) => {
+      const dateA = String(a.reservation_date).slice(0, 10);
+      const dateB = String(b.reservation_date).slice(0, 10);
+
+      const timeA = String(a.start_time || '');
+      const timeB = String(b.start_time || '');
+
+      const bookingA = a.created_at
+        ? new Date(String(a.created_at).replace(' ', 'T')).getTime()
+        : Number(a.reservation_id);
+
+      const bookingB = b.created_at
+        ? new Date(String(b.created_at).replace(' ', 'T')).getTime()
+        : Number(b.reservation_id);
+
+      switch (sortBy) {
+        case 'oldest':
+          return bookingA - bookingB;
+
+        case 'upcoming':
+          return (
+            dateA.localeCompare(dateB) ||
+            timeA.localeCompare(timeB)
+          );
+
+        case 'latest':
+          return (
+            dateB.localeCompare(dateA) ||
+            timeB.localeCompare(timeA)
+          );
+
+        case 'newest':
+        default:
+          return bookingB - bookingA;
+      }
+    });
+
+    return sorted;
+  }
+
   function getStatusStyle(status) {
     switch (status?.toLowerCase()) {
       case 'pending':
@@ -113,6 +210,8 @@ function MyReservations() {
         return 'bg-gray-100 text-gray-700';
     }
   }
+
+  const sortedReservations = getSortedReservations();
 
   return (
     <div className="min-h-screen bg-[#f7f8f6] text-[#202820]">
@@ -165,6 +264,13 @@ function MyReservations() {
           </button>
 
         </div>
+
+        {/* SUCCESS */}
+        {!loading && success && (
+          <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-5 text-green-700">
+            {success}
+          </div>
+        )}
 
         {/* LOADING */}
         {loading && (
@@ -221,14 +327,40 @@ function MyReservations() {
 
           <div className="space-y-5">
 
-            <p className="text-sm text-gray-500">
-              Total Reservations:{' '}
-              <strong className="text-[#245c43]">
-                {reservations.length}
-              </strong>
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
 
-            {reservations.map((reservation) => (
+              <p className="text-sm text-gray-500">
+                Total Reservations:{' '}
+                <strong className="text-[#245c43]">
+                  {reservations.length}
+                </strong>
+              </p>
+
+              {/* SORTING */}
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="reservation-sort"
+                  className="text-sm font-semibold text-gray-600"
+                >
+                  Sort by:
+                </label>
+
+                <select
+                  id="reservation-sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 outline-none transition focus:border-[#357653] focus:ring-2 focus:ring-[#357653]/20"
+                >
+                  <option value="newest">Newest Booking</option>
+                  <option value="oldest">Oldest Booking</option>
+                  <option value="upcoming">Upcoming Reservation</option>
+                  <option value="latest">Latest Reservation</option>
+                </select>
+              </div>
+
+            </div>
+
+            {sortedReservations.map((reservation) => (
 
               <div
                 key={reservation.reservation_id}
@@ -312,9 +444,26 @@ function MyReservations() {
                     </p>
                   </div>
 
-                  <p className="text-xs text-gray-400">
-                    Reservation ID: #{reservation.reservation_id}
-                  </p>
+                  <div className="flex flex-col items-end gap-3">
+
+                    <p className="text-xs text-gray-400">
+                      Reservation ID: #{reservation.reservation_id}
+                    </p>
+
+                    {reservation.status === 'Pending' && (
+                      <button
+                        onClick={() => handleCancelReservation(reservation.reservation_id)}
+                        disabled={cancellingId === reservation.reservation_id}
+                        className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <XCircle size={17} />
+                        {cancellingId === reservation.reservation_id
+                          ? 'Cancelling...'
+                          : 'Cancel Reservation'}
+                      </button>
+                    )}
+
+                  </div>
 
                 </div>
 
