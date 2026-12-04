@@ -4,12 +4,16 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import MyReservations from './pages/MyReservations';
+
 import AdminLogin from './pages/AdminLogin';
+import AdminDashboard from './pages/AdminDashboard';
+import Reservations from './pages/Reservations';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Default Route */}
         <Route path="/" element={<Navigate to="/login" replace />} />
 
         {/* Customer Routes */}
@@ -20,6 +24,8 @@ function App() {
 
         {/* Admin Routes */}
         <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/admin/reservations" element={<Reservations />} />
       </Routes>
     </BrowserRouter>
   );

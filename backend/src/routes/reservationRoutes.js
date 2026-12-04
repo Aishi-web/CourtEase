@@ -7,15 +7,29 @@ const {
     getMyReservations
 } = require('../controllers/reservationController');
 
-const verifyToken = require('../middleware/authMiddleware');
+const {
+    getAdminDashboard,
+    getAllReservations,
+    updateReservationStatus
+} = require('../controllers/adminController');
 
-// Get unavailable time slots
+const verifyToken = require('../middleware/authMiddleware');
+const verifyAdmin = require('../middleware/adminMiddleware');
+
+// Customer Routes
+
 router.get('/availability', verifyToken, getUnavailableSlots);
 
-// Get logged-in customer's reservations
 router.get('/my', verifyToken, getMyReservations);
 
-// Create a reservation
 router.post('/', verifyToken, createReservation);
+
+// Admin Routes
+
+router.get('/admin/dashboard', verifyToken, verifyAdmin, getAdminDashboard);
+
+router.get('/admin/all', verifyToken, verifyAdmin, getAllReservations);
+
+router.patch('/admin/:id/status', verifyToken, verifyAdmin, updateReservationStatus);
 
 module.exports = router;
