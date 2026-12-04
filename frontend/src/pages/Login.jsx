@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, Lock, Mail, Eye, EyeOff } from 'lucide-react';
@@ -154,6 +153,16 @@ function Login() {
               Create Account
             </Link>
           </p>
+
+          <div className="border-t border-gray-100 mt-6 pt-5 text-center">
+            <Link
+              to="/admin/login"
+              className="text-sm text-gray-500 hover:text-[#245f47] font-medium transition"
+            >
+              Admin Login
+            </Link>
+          </div>
+
         </div>
       </main>
 
