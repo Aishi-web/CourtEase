@@ -1,4 +1,3 @@
-
 const db = require('../config/db');
 
 // GET CURRENT DATE AND TIME IN PHILIPPINES
@@ -44,6 +43,15 @@ const createReservation = async (req, res) => {
             });
         }
 
+        if (
+            !Number.isInteger(Number(court_id)) ||
+            Number(court_id) < 1
+        ) {
+            return res.status(400).json({
+                message: 'Invalid court ID.'
+            });
+        }
+
         // Validate reservation date format
         if (!/^\d{4}-\d{2}-\d{2}$/.test(reservation_date)) {
             return res.status(400).json({
@@ -53,7 +61,6 @@ const createReservation = async (req, res) => {
 
         // Check if the date actually exists
         const [year, month, day] = reservation_date.split('-').map(Number);
-
         const checkedDate = new Date(Date.UTC(year, month - 1, day));
 
         if (checkedDate.toISOString().slice(0, 10) !== reservation_date) {
@@ -82,7 +89,7 @@ const createReservation = async (req, res) => {
             });
         }
 
-        // Validate time format before calculating minutes
+        // Validate time format
         if (
             typeof start_time !== 'string' ||
             typeof end_time !== 'string' ||
@@ -115,7 +122,7 @@ const createReservation = async (req, res) => {
             });
         }
 
-        // PREVENT BOOKING PAST TIME SLOTS
+        // Prevent booking past time slots
         if (
             reservation_date === manilaTime.date &&
             startMinutes <= manilaTime.minutes
@@ -130,13 +137,13 @@ const createReservation = async (req, res) => {
         await connection.beginTransaction();
         transactionStarted = true;
 
-        // Check court availability and lock the court row
+        // Only active courts can be reserved
         const [courts] = await connection.execute(
             `SELECT court_id, hourly_rate
              FROM courts
              WHERE court_id = ? AND is_active = 1
              FOR UPDATE`,
-            [court_id]
+            [Number(court_id)]
         );
 
         if (courts.length === 0) {
@@ -144,7 +151,7 @@ const createReservation = async (req, res) => {
             transactionStarted = false;
 
             return res.status(404).json({
-                message: 'Court not found or unavailable.'
+                message: 'This court is currently unavailable. Please select another court.'
             });
         }
 
@@ -157,7 +164,7 @@ const createReservation = async (req, res) => {
              AND status IN ('Pending', 'Confirmed')
              AND start_time < ?
              AND end_time > ?`,
-            [court_id, reservation_date, end_time, start_time]
+            [Number(court_id), reservation_date, end_time, start_time]
         );
 
         if (conflicts.length > 0) {
@@ -172,7 +179,7 @@ const createReservation = async (req, res) => {
         const hourlyRate = Number(courts[0].hourly_rate);
         const totalAmount = hourlyRate * totalHours;
 
-        // Save reservation using authenticated customer ID
+        // Save reservation
         const [result] = await connection.execute(
             `INSERT INTO reservations
             (user_id, court_id, reservation_date, start_time, end_time,
@@ -180,7 +187,7 @@ const createReservation = async (req, res) => {
             VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')`,
             [
                 req.user.user_id,
-                court_id,
+                Number(court_id),
                 reservation_date,
                 start_time,
                 end_time,
@@ -192,12 +199,12 @@ const createReservation = async (req, res) => {
         await connection.commit();
         transactionStarted = false;
 
-        res.status(201).json({
+        return res.status(201).json({
             message: 'Reservation created successfully!',
             reservation: {
                 reservation_id: result.insertId,
                 user_id: req.user.user_id,
-                court_id,
+                court_id: Number(court_id),
                 reservation_date,
                 start_time,
                 end_time,
@@ -214,7 +221,7 @@ const createReservation = async (req, res) => {
 
         console.error('Reservation Error:', error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: 'Something went wrong while creating the reservation.'
         });
 
@@ -236,15 +243,30 @@ const getUnavailableSlots = async (req, res) => {
         }
 
         if (
-            !/^\d{4}-\d{2}-\d{2}$/.test(reservation_date) ||
-            !Number.isInteger(Number(court_id)) ||
-            Number(court_id) < 1
+            !/^\d+$/.test(String(court_id)) ||
+            Number(court_id) < 1 ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(reservation_date)
         ) {
             return res.status(400).json({
                 message: 'Invalid court ID or reservation date.'
             });
         }
 
+        // Check whether the selected court is active
+        const [courts] = await db.execute(
+            `SELECT court_id
+             FROM courts
+             WHERE court_id = ? AND is_active = 1`,
+            [Number(court_id)]
+        );
+
+        if (courts.length === 0) {
+            return res.status(404).json({
+                message: 'This court is currently unavailable.'
+            });
+        }
+
+        // Retrieve unavailable slots
         const [reservations] = await db.execute(
             `SELECT
                 TIME_FORMAT(start_time, '%H:%i') AS start_time,
@@ -254,17 +276,17 @@ const getUnavailableSlots = async (req, res) => {
              AND reservation_date = ?
              AND status IN ('Pending', 'Confirmed')
              ORDER BY start_time ASC`,
-            [court_id, reservation_date]
+            [Number(court_id), reservation_date]
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             unavailableSlots: reservations
         });
 
     } catch (error) {
         console.error('Availability Error:', error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: 'Unable to retrieve court availability.'
         });
     }
@@ -295,14 +317,14 @@ const getMyReservations = async (req, res) => {
             [req.user.user_id]
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             reservations
         });
 
     } catch (error) {
         console.error('My Reservations Error:', error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: 'Unable to retrieve your reservations.'
         });
     }

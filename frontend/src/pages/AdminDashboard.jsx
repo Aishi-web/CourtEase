@@ -144,10 +144,13 @@ function AdminDashboard() {
             Reservations
           </Link>
 
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 cursor-not-allowed">
+          <Link
+            to="/admin/courts"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-700 transition"
+          >
             <Building2 size={20} />
             Courts
-          </div>
+          </Link>
 
           <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 cursor-not-allowed">
             <Users size={20} />

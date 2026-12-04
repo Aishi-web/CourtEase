@@ -1,3 +1,4 @@
+
 const db = require('../config/db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -79,9 +80,10 @@ const login = async (req, res) => {
 
         const cleanEmail = email.trim().toLowerCase();
 
+        // Only allow customer accounts
         const [users] = await db.execute(
-            'SELECT * FROM users WHERE email = ?',
-            [cleanEmail]
+            'SELECT * FROM users WHERE email = ? AND role = ?',
+            [cleanEmail, 'customer']
         );
 
         if (users.length === 0) {

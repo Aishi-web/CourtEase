@@ -38,25 +38,6 @@ const standardImage =
 const premiumImage =
   'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=900&q=80'
 
-const courts = [
-  ...Array.from({ length: 5 }, (_, index) => ({
-    id: index + 1,
-    name: `Court ${index + 1}`,
-    description: 'Standard badminton court',
-    type: 'Standard',
-    rate: 200,
-    image: standardImage,
-  })),
-  ...Array.from({ length: 5 }, (_, index) => ({
-    id: index + 6,
-    name: `Court ${index + 6}`,
-    description: 'Premium badminton court',
-    type: 'Premium',
-    rate: 250,
-    image: premiumImage,
-  })),
-]
-
 const timeSlots = [
   '8:00 AM - 9:00 AM',
   '9:00 AM - 10:00 AM',
@@ -110,6 +91,10 @@ function Home() {
   const [showReview, setShowReview] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
+  const [courts, setCourts] = useState([])
+  const [courtsLoading, setCourtsLoading] = useState(true)
+  const [courtsError, setCourtsError] = useState('')
+
   const [unavailableSlots, setUnavailableSlots] = useState([])
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState('')
@@ -118,9 +103,9 @@ function Home() {
   const [bookingError, setBookingError] = useState('')
   const [availabilityRefresh, setAvailabilityRefresh] = useState(0)
 
-  // Refresh current time every 30 seconds
   const [currentTime, setCurrentTime] = useState(new Date())
 
+  // Refresh current time every 30 seconds
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date())
@@ -128,6 +113,95 @@ function Home() {
 
     return () => clearInterval(timer)
   }, [])
+
+  // Load all courts and their activation status
+  // Refresh court status every 30 seconds
+  useEffect(() => {
+    const token = localStorage.getItem('courtease_token')
+
+    if (!token) {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    let ignore = false
+
+    async function loadCourts() {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/reservations/courts`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        )
+
+        const data = await response.json()
+
+        if (response.status === 401) {
+          localStorage.removeItem('courtease_token')
+          navigate('/login', { replace: true })
+          return
+        }
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load courts.')
+        }
+
+        if (!ignore) {
+          const updatedCourts = (data.courts || []).map((court) => ({
+            id: Number(court.court_id),
+            name: court.court_name,
+            description: court.description || `${court.court_type} badminton court`,
+            type: court.court_type,
+            rate: Number(court.hourly_rate),
+            isActive: Number(court.is_active) === 1,
+            image: court.court_type === 'Standard'
+              ? standardImage
+              : premiumImage,
+          }))
+
+          setCourts(updatedCourts)
+          setCourtsError('')
+        }
+      } catch (error) {
+        if (!ignore) {
+          setCourtsError(error.message || 'Unable to load courts.')
+        }
+      } finally {
+        if (!ignore) {
+          setCourtsLoading(false)
+        }
+      }
+    }
+
+    loadCourts()
+
+    const refreshTimer = setInterval(loadCourts, 30000)
+
+    return () => {
+      ignore = true
+      clearInterval(refreshTimer)
+    }
+  }, [navigate])
+
+  // Automatically deselect a court if the admin deactivates it
+  useEffect(() => {
+    if (!selectedCourt) return
+
+    const latestCourt = courts.find(
+      (court) => court.id === selectedCourt.id
+    )
+
+    if (latestCourt && !latestCourt.isActive) {
+      setSelectedCourt(null)
+      setSelectedTimeSlots([])
+      setUnavailableSlots([])
+      setShowReview(false)
+      setBookingError('The selected court is currently unavailable.')
+    }
+  }, [courts, selectedCourt])
 
   // Automatically remove selected slots that have already started
   useEffect(() => {
@@ -220,7 +294,6 @@ function Home() {
     const currentMinutes =
       currentTime.getHours() * 60 + currentTime.getMinutes()
 
-    // A slot becomes unavailable once its start time is reached
     return slotStart <= currentMinutes
   }
 
@@ -299,6 +372,8 @@ function Home() {
   }
 
   function handleCourtSelect(court) {
+    if (!court.isActive) return
+
     setSelectedCourt(court)
     setSelectedTimeSlots([])
     setShowReview(false)
@@ -355,6 +430,7 @@ function Home() {
     if (
       !selectedDate ||
       !selectedCourt ||
+      !selectedCourt.isActive ||
       selectedTimeSlots.length === 0 ||
       selectedTimeSlots.some((slot) => isSlotDisabled(slot))
     ) {
@@ -368,6 +444,7 @@ function Home() {
     if (
       !selectedDate ||
       !selectedCourt ||
+      !selectedCourt.isActive ||
       selectedTimeSlots.length === 0 ||
       bookingLoading ||
       selectedTimeSlots.some((slot) => isSlotDisabled(slot))
@@ -661,6 +738,24 @@ function Home() {
                 </div>
               </div>
 
+              {courtsLoading && (
+                <p className="mb-4 text-sm text-gray-500">
+                  Loading courts...
+                </p>
+              )}
+
+              {courtsError && (
+                <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {courtsError}
+                </p>
+              )}
+
+              {!courtsLoading && !courtsError && courts.length === 0 && (
+                <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">
+                  No courts are currently available.
+                </p>
+              )}
+
               {['Standard', 'Premium'].map((type) => (
                 <div key={type} className={type === 'Standard' ? 'mb-8' : ''}>
                   <div className="mb-4 flex items-center justify-between">
@@ -679,15 +774,48 @@ function Home() {
                     {courts.filter((court) => court.type === type).map((court) => (
                       <button
                         key={court.id}
+                        type="button"
                         onClick={() => handleCourtSelect(court)}
-                        className={`court-card court-scroll-item text-left ${selectedCourt?.id === court.id ? 'court-card-selected' : ''}`}
+                        disabled={!court.isActive || courtsLoading || Boolean(courtsError)}
+                        className={`court-card court-scroll-item text-left ${
+                          selectedCourt?.id === court.id ? 'court-card-selected' : ''
+                        } ${
+                          !court.isActive
+                            ? 'cursor-not-allowed opacity-50 grayscale'
+                            : ''
+                        }`}
                       >
-                        <img src={court.image} alt={`${type} badminton court`} className="h-32 w-full rounded-xl object-cover" />
+                        <div className="relative">
+                          <img
+                            src={court.image}
+                            alt={`${type} badminton court`}
+                            className="h-32 w-full rounded-xl object-cover"
+                          />
+
+                          {!court.isActive && (
+                            <span className="absolute right-2 top-2 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
+                              Unavailable
+                            </span>
+                          )}
+                        </div>
+
                         <div className="mt-3 flex items-center justify-between">
                           <h4 className="font-bold">{court.name}</h4>
-                          {selectedCourt?.id === court.id && <CheckCircle2 size={20} className="text-[#357653]" />}
+
+                          {selectedCourt?.id === court.id && court.isActive && (
+                            <CheckCircle2 size={20} className="text-[#357653]" />
+                          )}
                         </div>
-                        <p className="mt-2 text-xs text-gray-500">{court.description}</p>
+
+                        <p className="mt-2 text-xs text-gray-500">
+                          {court.description}
+                        </p>
+
+                        <p className={`mt-2 text-xs font-semibold ${
+                          court.isActive ? 'text-[#357653]' : 'text-red-600'
+                        }`}>
+                          {court.isActive ? 'Available for booking' : 'Currently unavailable'}
+                        </p>
                       </button>
                     ))}
                   </div>
@@ -806,7 +934,7 @@ function Home() {
 
             <button
               onClick={handleReview}
-              disabled={!selectedCourt || selectedTimeSlots.length === 0 || selectedTimeSlots.some((slot) => isSlotDisabled(slot))}
+              disabled={!selectedCourt || !selectedCourt.isActive || selectedTimeSlots.length === 0 || selectedTimeSlots.some((slot) => isSlotDisabled(slot))}
               className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-40"
             >
               Review Reservation <ChevronRight size={19} />

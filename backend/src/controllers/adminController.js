@@ -118,8 +118,114 @@ const updateReservationStatus = async (req, res) => {
     }
 };
 
+// GET ALL COURTS FOR ADMIN
+const getAllCourts = async (req, res) => {
+    try {
+        const [courts] = await db.execute(
+            `SELECT
+                court_id,
+                court_name,
+                court_type,
+                hourly_rate,
+                description,
+                is_active
+             FROM courts
+             ORDER BY court_id ASC`
+        );
+
+        res.status(200).json({
+            message: 'Courts retrieved successfully!',
+            courts
+        });
+
+    } catch (error) {
+        console.error('Get All Courts Error:', error);
+
+        res.status(500).json({
+            message: 'Unable to retrieve courts.'
+        });
+    }
+};
+
+// GET ALL COURTS FOR CUSTOMERS
+// Includes both active and inactive courts.
+const getCustomerCourts = async (req, res) => {
+    try {
+        const [courts] = await db.execute(
+            `SELECT
+                court_id,
+                court_name,
+                court_type,
+                hourly_rate,
+                description,
+                is_active
+             FROM courts
+             ORDER BY court_id ASC`
+        );
+
+        res.status(200).json({
+            message: 'Customer courts retrieved successfully!',
+            courts
+        });
+
+    } catch (error) {
+        console.error('Get Customer Courts Error:', error);
+
+        res.status(500).json({
+            message: 'Unable to retrieve courts.'
+        });
+    }
+};
+
+// UPDATE COURT STATUS
+const updateCourtStatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { is_active } = req.body;
+
+        if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+            return res.status(400).json({
+                message: 'Invalid court ID.'
+            });
+        }
+
+        if (![0, 1].includes(is_active)) {
+            return res.status(400).json({
+                message: 'Invalid court status.'
+            });
+        }
+
+        const [result] = await db.execute(
+            `UPDATE courts
+             SET is_active = ?
+             WHERE court_id = ?`,
+            [is_active, id]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: 'Court not found.'
+            });
+        }
+
+        res.status(200).json({
+            message: `Court ${is_active === 1 ? 'activated' : 'deactivated'} successfully!`
+        });
+
+    } catch (error) {
+        console.error('Update Court Status Error:', error);
+
+        res.status(500).json({
+            message: 'Unable to update court status.'
+        });
+    }
+};
+
 module.exports = {
     getAdminDashboard,
     getAllReservations,
-    updateReservationStatus
+    updateReservationStatus,
+    getAllCourts,
+    getCustomerCourts,
+    updateCourtStatus
 };

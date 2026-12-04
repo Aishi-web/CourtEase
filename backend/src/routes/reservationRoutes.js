@@ -10,7 +10,10 @@ const {
 const {
     getAdminDashboard,
     getAllReservations,
-    updateReservationStatus
+    updateReservationStatus,
+    getAllCourts,
+    getCustomerCourts,
+    updateCourtStatus
 } = require('../controllers/adminController');
 
 const verifyToken = require('../middleware/authMiddleware');
@@ -18,18 +21,28 @@ const verifyAdmin = require('../middleware/adminMiddleware');
 
 // Customer Routes
 
+router.get('/courts', verifyToken, getCustomerCourts);
+
 router.get('/availability', verifyToken, getUnavailableSlots);
 
 router.get('/my', verifyToken, getMyReservations);
 
 router.post('/', verifyToken, createReservation);
 
-// Admin Routes
+// Admin Dashboard Routes
 
 router.get('/admin/dashboard', verifyToken, verifyAdmin, getAdminDashboard);
+
+// Admin Reservations Routes
 
 router.get('/admin/all', verifyToken, verifyAdmin, getAllReservations);
 
 router.patch('/admin/:id/status', verifyToken, verifyAdmin, updateReservationStatus);
+
+// Admin Courts Routes
+
+router.get('/admin/courts', verifyToken, verifyAdmin, getAllCourts);
+
+router.patch('/admin/courts/:id/status', verifyToken, verifyAdmin, updateCourtStatus);
 
 module.exports = router;

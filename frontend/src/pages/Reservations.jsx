@@ -9,8 +9,7 @@ import {
   LogOut,
   RefreshCw,
   CheckCircle2,
-  XCircle,
-  Clock
+  XCircle
 } from 'lucide-react';
 
 function Reservations() {
@@ -93,7 +92,6 @@ function Reservations() {
       }
 
       await fetchReservations();
-
     } catch (err) {
       setError(err.message);
     } finally {
@@ -161,10 +159,6 @@ function Reservations() {
     return filter === 'All' || reservation.status === filter;
   });
 
-  const handleFilterChange = (value) => {
-    setFilter(value);
-  };
-
   return (
     <div className="min-h-screen bg-gray-100 flex">
 
@@ -180,6 +174,7 @@ function Reservations() {
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-2">
+
           <Link
             to="/admin/dashboard"
             className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-700 transition"
@@ -196,15 +191,22 @@ function Reservations() {
             Reservations
           </Link>
 
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 cursor-not-allowed">
+          <Link
+            to="/admin/courts"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-700 transition"
+          >
             <Building2 size={20} />
             Courts
-          </div>
+          </Link>
 
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 cursor-not-allowed">
+          <Link
+            to="/admin/customers"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-blue-700 transition"
+          >
             <Users size={20} />
             Customers
-          </div>
+          </Link>
+
         </nav>
 
         <div className="p-4 border-t">
@@ -247,7 +249,7 @@ function Reservations() {
             {['All', 'Pending', 'Confirmed', 'Cancelled', 'Expired'].map((status) => (
               <button
                 key={status}
-                onClick={() => handleFilterChange(status)}
+                onClick={() => setFilter(status)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
                   filter === status
                     ? 'bg-blue-700 text-white'
