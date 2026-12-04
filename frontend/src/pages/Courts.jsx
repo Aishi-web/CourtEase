@@ -37,7 +37,7 @@ function Courts() {
       }
 
       const response = await fetch(
-        'http://https://courtease-production.up.railway.app/api/reservations/admin/courts',
+        'https://courtease-production.up.railway.app/api/reservations/admin/courts',
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -81,7 +81,7 @@ function Courts() {
       const newStatus = Number(court.is_active) === 1 ? 0 : 1;
 
       const response = await fetch(
-        `http://https://courtease-production.up.railway.app/api/reservations/admin/courts/${court.court_id}/status`,
+        `https://courtease-production.up.railway.app/api/reservations/admin/courts/${court.court_id}/status`,
         {
           method: 'PATCH',
           headers: {

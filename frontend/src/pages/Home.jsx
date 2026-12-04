@@ -53,7 +53,7 @@ const timeSlots = [
   '7:00 PM - 8:00 PM',
 ]
 
-const API_URL = 'http://https://courtease-production.up.railway.app'
+const API_URL = 'https://courtease-production.up.railway.app'
 
 function timeToMinutes(timeLabel) {
   const [time, period] = timeLabel.trim().split(' ')

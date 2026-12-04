@@ -25,7 +25,7 @@ function AdminLogin() {
 
     try {
       const response = await fetch(
-        'http://https://courtease-production.up.railway.app/api/auth/admin-login',
+        'https://courtease-production.up.railway.app/api/auth/admin-login',
         {
           method: 'POST',
           headers: {
