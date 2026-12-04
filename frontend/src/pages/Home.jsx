@@ -16,7 +16,6 @@ function formatDateInput(date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
-
   return `${year}-${month}-${day}`
 }
 
@@ -26,10 +25,8 @@ function getTodayDate() {
   return today
 }
 
-// Booking limit: current month + next month
 function getMaxBookingDate() {
   const today = getTodayDate()
-
   return formatDateInput(
     new Date(today.getFullYear(), today.getMonth() + 2, 0)
   )
@@ -50,7 +47,6 @@ const courts = [
     rate: 200,
     image: standardImage,
   })),
-
   ...Array.from({ length: 5 }, (_, index) => ({
     id: index + 6,
     name: `Court ${index + 6}`,
@@ -114,7 +110,6 @@ function Home() {
   const [showReview, setShowReview] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // Backend reservation states
   const [unavailableSlots, setUnavailableSlots] = useState([])
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState('')
@@ -123,7 +118,33 @@ function Home() {
   const [bookingError, setBookingError] = useState('')
   const [availabilityRefresh, setAvailabilityRefresh] = useState(0)
 
-  // Load unavailable time slots whenever the selected court or date changes.
+  // Refresh current time every 30 seconds
+  const [currentTime, setCurrentTime] = useState(new Date())
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 30000)
+
+    return () => clearInterval(timer)
+  }, [])
+
+  // Automatically remove selected slots that have already started
+  useEffect(() => {
+    setSelectedTimeSlots((previousSlots) => {
+      const validSlots = previousSlots.filter(
+        (slot) => !isPastTimeSlot(slot)
+      )
+
+      if (validSlots.length !== previousSlots.length) {
+        setShowReview(false)
+      }
+
+      return validSlots
+    })
+  }, [currentTime, selectedDate])
+
+  // Load unavailable slots from backend
   useEffect(() => {
     if (!selectedCourt || !selectedDate) {
       setUnavailableSlots([])
@@ -188,7 +209,22 @@ function Home() {
     }
   }, [selectedCourt, selectedDate, availabilityRefresh, navigate])
 
-  // Check whether a one-hour slot overlaps an existing reservation.
+  // Check whether a slot has already started today
+  function isPastTimeSlot(time) {
+    if (selectedDate !== formatDateInput(currentTime)) {
+      return false
+    }
+
+    const slotStart = timeToMinutes(time.split(' - ')[0])
+
+    const currentMinutes =
+      currentTime.getHours() * 60 + currentTime.getMinutes()
+
+    // A slot becomes unavailable once its start time is reached
+    return slotStart <= currentMinutes
+  }
+
+  // Check existing reservations
   function isTimeUnavailable(time) {
     const [slotStartLabel, slotEndLabel] = time.split(' - ')
     const slotStart = timeToMinutes(slotStartLabel)
@@ -202,7 +238,10 @@ function Home() {
     })
   }
 
-  // Logout function
+  function isSlotDisabled(time) {
+    return isPastTimeSlot(time) || isTimeUnavailable(time)
+  }
+
   function handleLogout() {
     localStorage.removeItem('courtease_token')
     navigate('/login', { replace: true })
@@ -213,8 +252,6 @@ function Home() {
 
   const firstDayOfMonth = new Date(year, month, 1)
   const daysInMonth = new Date(year, month + 1, 0).getDate()
-
-  // Monday-first calendar
   const startingDay = (firstDayOfMonth.getDay() + 6) % 7
 
   const calendarCells = [
@@ -239,20 +276,18 @@ function Home() {
 
   function goToPreviousMonth() {
     if (isPreviousMonthDisabled) return
-
     setDisplayedMonth(new Date(year, month - 1, 1))
   }
 
   function goToNextMonth() {
     if (isNextMonthDisabled) return
-
     setDisplayedMonth(new Date(year, month + 1, 1))
   }
 
   function handleDateSelect(day) {
     const chosenDate = formatDateInput(new Date(year, month, day))
 
-    if (chosenDate < todayString || chosenDate > maxBookingDate) {
+    if (chosenDate < formatDateInput(currentTime) || chosenDate > maxBookingDate) {
       return
     }
 
@@ -272,10 +307,9 @@ function Home() {
   }
 
   function handleTimeSelect(time) {
-    if (isTimeUnavailable(time)) return
+    if (isSlotDisabled(time)) return
 
     const clickedIndex = timeSlots.indexOf(time)
-
     let updatedSlots
 
     if (selectedTimeSlots.includes(time)) {
@@ -285,17 +319,13 @@ function Home() {
 
       const firstIndex = Math.min(...selectedIndexes)
 
-      // Keep only the consecutive slots before the removed slot
       updatedSlots = selectedTimeSlots.filter((slot) => {
-        const index = timeSlots.indexOf(slot)
-        return index < clickedIndex
+        return timeSlots.indexOf(slot) < clickedIndex
       })
 
-      // If removing the first slot, retain the slots after it
       if (clickedIndex === firstIndex) {
         updatedSlots = selectedTimeSlots.filter((slot) => {
-          const index = timeSlots.indexOf(slot)
-          return index > clickedIndex
+          return timeSlots.indexOf(slot) > clickedIndex
         })
       }
     } else {
@@ -325,7 +355,8 @@ function Home() {
     if (
       !selectedDate ||
       !selectedCourt ||
-      selectedTimeSlots.length === 0
+      selectedTimeSlots.length === 0 ||
+      selectedTimeSlots.some((slot) => isSlotDisabled(slot))
     ) {
       return
     }
@@ -338,8 +369,11 @@ function Home() {
       !selectedDate ||
       !selectedCourt ||
       selectedTimeSlots.length === 0 ||
-      bookingLoading
+      bookingLoading ||
+      selectedTimeSlots.some((slot) => isSlotDisabled(slot))
     ) {
+      setShowReview(false)
+      setBookingError('One or more selected time slots are no longer available. Please select another time.')
       return
     }
 
@@ -387,6 +421,7 @@ function Home() {
       setBookingMessage(
         data.message || 'Reservation submitted successfully! Your booking is pending confirmation.'
       )
+
       setSelectedTimeSlots([])
       setShowReview(false)
       setAvailabilityRefresh((current) => current + 1)
@@ -437,7 +472,6 @@ function Home() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#245c43] text-white">
               <CalendarDays size={21} />
             </div>
-
             <span className="text-xl font-bold tracking-tight">
               Court<span className="text-[#357653]">Ease</span>
             </span>
@@ -447,8 +481,9 @@ function Home() {
             <a href="#home" className="nav-link">Home</a>
             <a href="#courts" className="nav-link">Courts</a>
             <a href="#booking" className="nav-link">Book a Court</a>
-
-            {/* DESKTOP LOGOUT */}
+            <button onClick={() => navigate('/my-reservations')} className="nav-link">
+              My Reservations
+            </button>
             <button
               onClick={handleLogout}
               className="flex items-center gap-2 rounded-lg bg-[#245c43] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#194a36]"
@@ -473,8 +508,15 @@ function Home() {
               <a href="#home" onClick={() => setMenuOpen(false)}>Home</a>
               <a href="#courts" onClick={() => setMenuOpen(false)}>Courts</a>
               <a href="#booking" onClick={() => setMenuOpen(false)}>Book a Court</a>
-
-              {/* MOBILE LOGOUT */}
+              <button
+                onClick={() => {
+                  setMenuOpen(false)
+                  navigate('/my-reservations')
+                }}
+                className="text-left font-semibold text-[#245c43]"
+              >
+                My Reservations
+              </button>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 text-left font-semibold text-[#245c43]"
@@ -498,9 +540,7 @@ function Home() {
 
             <h1 className="max-w-xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">
               Book your court.
-              <span className="block text-[#357653]">
-                Play your game.
-              </span>
+              <span className="block text-[#357653]">Play your game.</span>
             </h1>
 
             <p className="mt-5 max-w-lg text-base leading-7 text-gray-600 md:text-lg">
@@ -515,26 +555,18 @@ function Home() {
           </div>
 
           <div className="hero-image">
-            <img
-              src={standardImage}
-              alt="Badminton court"
-            />
+            <img src={standardImage} alt="Badminton court" />
           </div>
         </div>
       </section>
 
       {/* BOOKING SECTION */}
-      <main
-        id="booking"
-        className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:px-8"
-      >
+      <main id="booking" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 md:px-8">
         <div className="mb-10">
           <p className="section-label">RESERVATION</p>
-
           <h2 className="mt-2 text-3xl font-bold tracking-tight">
             Book your badminton court
           </h2>
-
           <p className="mt-3 max-w-2xl text-gray-600">
             Select your preferred date, court, and available time slots
             to make your reservation.
@@ -542,89 +574,52 @@ function Home() {
         </div>
 
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-
-          {/* LEFT SIDE */}
           <div className="space-y-8">
 
             {/* DATE CALENDAR */}
             <section className="booking-card">
               <div className="mb-6 flex items-center gap-3">
-                <div className="icon-box">
-                  <CalendarDays size={21} />
-                </div>
-
+                <div className="icon-box"><CalendarDays size={21} /></div>
                 <div>
                   <h3 className="text-lg font-bold">Choose a date</h3>
-                  <p className="text-sm text-gray-500">
-                    Select your preferred booking date
-                  </p>
+                  <p className="text-sm text-gray-500">Select your preferred booking date</p>
                 </div>
               </div>
 
               <div className="calendar-container">
                 <div className="mb-6 flex items-center justify-between">
                   <h4 className="text-lg font-bold">{formattedMonth}</h4>
-
                   <div className="flex gap-2">
-                    <button
-                      onClick={goToPreviousMonth}
-                      disabled={isPreviousMonthDisabled}
-                      className="calendar-nav"
-                      aria-label="Previous month"
-                    >
+                    <button onClick={goToPreviousMonth} disabled={isPreviousMonthDisabled} className="calendar-nav" aria-label="Previous month">
                       <ChevronLeft size={20} />
                     </button>
-
-                    <button
-                      onClick={goToNextMonth}
-                      disabled={isNextMonthDisabled}
-                      className="calendar-nav"
-                      aria-label="Next month"
-                    >
+                    <button onClick={goToNextMonth} disabled={isNextMonthDisabled} className="calendar-nav" aria-label="Next month">
                       <ChevronRight size={20} />
                     </button>
                   </div>
                 </div>
 
                 <div className="calendar-grid mb-3">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(
-                    (day) => (
-                      <div key={day} className="calendar-weekday">
-                        {day}
-                      </div>
-                    )
-                  )}
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+                    <div key={day} className="calendar-weekday">{day}</div>
+                  ))}
                 </div>
 
                 <div className="calendar-grid">
                   {calendarCells.map((day, index) => {
-                    if (day === null) {
-                      return <div key={`empty-${index}`} />
-                    }
+                    if (day === null) return <div key={`empty-${index}`} />
 
-                    const dateString = formatDateInput(
-                      new Date(year, month, day)
-                    )
-
-                    const isDisabled =
-                      dateString < todayString ||
-                      dateString > maxBookingDate
-
+                    const dateString = formatDateInput(new Date(year, month, day))
+                    const isDisabled = dateString < formatDateInput(currentTime) || dateString > maxBookingDate
                     const isSelected = dateString === selectedDate
-                    const isToday = dateString === todayString
+                    const isToday = dateString === formatDateInput(currentTime)
 
                     return (
                       <button
                         key={dateString}
                         onClick={() => handleDateSelect(day)}
                         disabled={isDisabled}
-                        className={`calendar-day ${
-                          isSelected ? 'calendar-day-selected' : ''
-                        } ${
-                          isToday && !isSelected
-                            ? 'calendar-day-today'
-                            : ''
-                        } ${isDisabled ? 'calendar-day-disabled' : ''}`}
+                        className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${isToday && !isSelected ? 'calendar-day-today' : ''} ${isDisabled ? 'calendar-day-disabled' : ''}`}
                         aria-label={dateString}
                         aria-pressed={isSelected}
                       >
@@ -635,20 +630,9 @@ function Home() {
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-[#245c43]" />
-                    Selected date
-                  </span>
-
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full border-2 border-[#357653]" />
-                    Today
-                  </span>
-
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-gray-200" />
-                    Unavailable
-                  </span>
+                  <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-[#245c43]" />Selected date</span>
+                  <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full border-2 border-[#357653]" />Today</span>
+                  <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-gray-200" />Unavailable</span>
                 </div>
 
                 <div className="mt-5 rounded-xl bg-[#f2f6f2] p-4 text-sm text-[#45634e]">
@@ -656,155 +640,68 @@ function Home() {
                   <p className="mt-1">
                     You can book from today until{' '}
                     <strong>
-                      {maxDate.toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </strong>
-                    .
+                      {maxDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                    </strong>.
                   </p>
                 </div>
               </div>
 
               <p className="mt-5 text-sm text-gray-500">
-                Selected date:{' '}
-                <span className="font-semibold text-[#245c43]">
-                  {formattedSelectedDate}
-                </span>
+                Selected date: <span className="font-semibold text-[#245c43]">{formattedSelectedDate}</span>
               </p>
             </section>
 
             {/* COURT SELECTION */}
             <section id="courts" className="booking-card scroll-mt-24">
               <div className="mb-6 flex items-center gap-3">
-                <div className="icon-box">
-                  <MapPin size={21} />
-                </div>
-
+                <div className="icon-box"><MapPin size={21} /></div>
                 <div>
                   <h3 className="text-lg font-bold">Choose a court</h3>
-                  <p className="text-sm text-gray-500">
-                    Select your preferred badminton court
-                  </p>
+                  <p className="text-sm text-gray-500">Select your preferred badminton court</p>
                 </div>
               </div>
 
-              {/* STANDARD COURTS */}
-              <div className="mb-8">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h4 className="font-bold">Standard Courts</h4>
-                    <p className="text-xs text-gray-500">Courts 1–5</p>
+              {['Standard', 'Premium'].map((type) => (
+                <div key={type} className={type === 'Standard' ? 'mb-8' : ''}>
+                  <div className="mb-4 flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold">{type} Courts</h4>
+                      <p className="text-xs text-gray-500">
+                        {type === 'Standard' ? 'Courts 1–5' : 'Courts 6–10'}
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold text-[#245c43]">
+                      ₱{type === 'Standard' ? 200 : 250} / hour
+                    </span>
                   </div>
 
-                  <span className="text-sm font-semibold text-[#245c43]">
-                    ₱200 / hour
-                  </span>
-                </div>
-
-                <div className="court-scroll">
-                  {courts
-                    .filter((court) => court.type === 'Standard')
-                    .map((court) => (
+                  <div className="court-scroll">
+                    {courts.filter((court) => court.type === type).map((court) => (
                       <button
                         key={court.id}
                         onClick={() => handleCourtSelect(court)}
-                        className={`court-card court-scroll-item text-left ${
-                          selectedCourt?.id === court.id
-                            ? 'court-card-selected'
-                            : ''
-                        }`}
+                        className={`court-card court-scroll-item text-left ${selectedCourt?.id === court.id ? 'court-card-selected' : ''}`}
                       >
-                        <img
-                          src={court.image}
-                          alt="Standard badminton court"
-                          className="h-32 w-full rounded-xl object-cover"
-                        />
-
+                        <img src={court.image} alt={`${type} badminton court`} className="h-32 w-full rounded-xl object-cover" />
                         <div className="mt-3 flex items-center justify-between">
                           <h4 className="font-bold">{court.name}</h4>
-
-                          {selectedCourt?.id === court.id && (
-                            <CheckCircle2
-                              size={20}
-                              className="text-[#357653]"
-                            />
-                          )}
+                          {selectedCourt?.id === court.id && <CheckCircle2 size={20} className="text-[#357653]" />}
                         </div>
-
-                        <p className="mt-2 text-xs text-gray-500">
-                          {court.description}
-                        </p>
+                        <p className="mt-2 text-xs text-gray-500">{court.description}</p>
                       </button>
                     ))}
-                </div>
-              </div>
-
-              {/* PREMIUM COURTS */}
-              <div>
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h4 className="font-bold">Premium Courts</h4>
-                    <p className="text-xs text-gray-500">Courts 6–10</p>
                   </div>
-
-                  <span className="text-sm font-semibold text-[#245c43]">
-                    ₱250 / hour
-                  </span>
                 </div>
-
-                <div className="court-scroll">
-                  {courts
-                    .filter((court) => court.type === 'Premium')
-                    .map((court) => (
-                      <button
-                        key={court.id}
-                        onClick={() => handleCourtSelect(court)}
-                        className={`court-card court-scroll-item text-left ${
-                          selectedCourt?.id === court.id
-                            ? 'court-card-selected'
-                            : ''
-                        }`}
-                      >
-                        <img
-                          src={court.image}
-                          alt="Premium badminton court"
-                          className="h-32 w-full rounded-xl object-cover"
-                        />
-
-                        <div className="mt-3 flex items-center justify-between">
-                          <h4 className="font-bold">{court.name}</h4>
-
-                          {selectedCourt?.id === court.id && (
-                            <CheckCircle2
-                              size={20}
-                              className="text-[#357653]"
-                            />
-                          )}
-                        </div>
-
-                        <p className="mt-2 text-xs text-gray-500">
-                          {court.description}
-                        </p>
-                      </button>
-                    ))}
-                </div>
-              </div>
+              ))}
             </section>
 
             {/* TIME SELECTION */}
             <section className="booking-card">
               <div className="mb-6 flex items-center gap-3">
-                <div className="icon-box">
-                  <Clock size={21} />
-                </div>
-
+                <div className="icon-box"><Clock size={21} /></div>
                 <div>
                   <h3 className="text-lg font-bold">Choose time slots</h3>
-                  <p className="text-sm text-gray-500">
-                    Select consecutive hours for your reservation
-                  </p>
+                  <p className="text-sm text-gray-500">Select consecutive hours for your reservation</p>
                 </div>
               </div>
 
@@ -815,40 +712,44 @@ function Home() {
               ) : (
                 <>
                   {availabilityLoading && (
-                    <p className="mb-4 text-sm text-gray-500">
-                      Checking available time slots...
-                    </p>
+                    <p className="mb-4 text-sm text-gray-500">Checking available time slots...</p>
                   )}
 
                   {availabilityError && (
-                    <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                      {availabilityError}
-                    </p>
+                    <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{availabilityError}</p>
                   )}
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {timeSlots.map((time) => {
                       const isSelected = selectedTimeSlots.includes(time)
-                      const isUnavailable = isTimeUnavailable(time)
+                      const isPast = isPastTimeSlot(time)
+                      const isReserved = isTimeUnavailable(time)
+                      const isDisabled = isPast || isReserved
 
                       return (
                         <button
                           key={time}
                           onClick={() => handleTimeSelect(time)}
-                          disabled={isUnavailable || availabilityLoading || Boolean(availabilityError)}
+                          disabled={isDisabled || availabilityLoading || Boolean(availabilityError)}
                           className={`time-slot ${
                             isSelected ? 'time-slot-selected' : ''
                           } ${
-                            isUnavailable
+                            isDisabled
                               ? 'cursor-not-allowed bg-gray-200 text-gray-400 opacity-60 line-through'
                               : ''
                           }`}
-                          title={isUnavailable ? 'Already reserved' : ''}
+                          title={
+                            isPast
+                              ? 'This time slot has already started'
+                              : isReserved
+                                ? 'Already reserved'
+                                : ''
+                          }
                         >
                           {time}
-                          {isUnavailable && (
+                          {isDisabled && (
                             <span className="mt-1 block text-xs no-underline">
-                              Unavailable
+                              {isPast ? 'Past / Ongoing' : 'Unavailable'}
                             </span>
                           )}
                         </button>
@@ -857,26 +758,14 @@ function Home() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
-                    <span className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded bg-[#245c43]" />
-                      Selected
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded bg-gray-200" />
-                      Unavailable
-                    </span>
+                    <span className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-[#245c43]" />Selected</span>
+                    <span className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-gray-200" />Unavailable / Past time</span>
                   </div>
 
                   <p className="mt-4 text-sm text-gray-500">
-                    Selected duration:{' '}
-                    <strong className="text-[#245c43]">
-                      {totalHours} hour(s)
-                    </strong>
+                    Selected duration: <strong className="text-[#245c43]">{totalHours} hour(s)</strong>
                   </p>
-
-                  <p className="mt-1 text-xs text-gray-400">
-                    Select consecutive time slots only.
-                  </p>
+                  <p className="mt-1 text-xs text-gray-400">Select consecutive time slots only.</p>
                 </>
               )}
             </section>
@@ -885,51 +774,30 @@ function Home() {
           {/* RESERVATION SUMMARY */}
           <aside className="booking-card lg:sticky lg:top-24">
             <h3 className="text-lg font-bold">Reservation summary</h3>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Review your selected details
-            </p>
+            <p className="mt-1 text-sm text-gray-500">Review your selected details</p>
 
             <div className="my-6 space-y-5">
               <div>
                 <p className="summary-label">DATE</p>
-                <p className="summary-value">
-                  {formattedSelectedDate}
-                </p>
+                <p className="summary-value">{formattedSelectedDate}</p>
               </div>
-
               <div>
                 <p className="summary-label">COURT</p>
-                <p className="summary-value">
-                  {selectedCourt
-                    ? `${selectedCourt.name} (${selectedCourt.type})`
-                    : 'Not selected'}
-                </p>
+                <p className="summary-value">{selectedCourt ? `${selectedCourt.name} (${selectedCourt.type})` : 'Not selected'}</p>
               </div>
-
               <div>
                 <p className="summary-label">TIME</p>
                 <p className="summary-value">
-                  {selectedTimeSlots.length > 0
-                    ? `${selectedStartTime} - ${selectedEndTime}`
-                    : 'Not selected'}
+                  {selectedTimeSlots.length > 0 ? `${selectedStartTime} - ${selectedEndTime}` : 'Not selected'}
                 </p>
               </div>
-
               <div>
                 <p className="summary-label">DURATION</p>
-                <p className="summary-value">
-                  {totalHours} hour(s)
-                </p>
+                <p className="summary-value">{totalHours} hour(s)</p>
               </div>
-
               <div className="border-t border-dashed border-gray-200 pt-5">
                 <p className="summary-label">TOTAL RATE</p>
-
-                <p className="text-2xl font-bold text-[#245c43]">
-                  ₱{totalRate.toLocaleString('en-PH')}
-                </p>
-
+                <p className="text-2xl font-bold text-[#245c43]">₱{totalRate.toLocaleString('en-PH')}</p>
                 <p className="mt-1 text-xs text-gray-500">
                   {totalHours} hour(s) × ₱{selectedCourt?.rate || 0}
                 </p>
@@ -938,11 +806,10 @@ function Home() {
 
             <button
               onClick={handleReview}
-              disabled={!selectedCourt || selectedTimeSlots.length === 0}
+              disabled={!selectedCourt || selectedTimeSlots.length === 0 || selectedTimeSlots.some((slot) => isSlotDisabled(slot))}
               className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Review Reservation
-              <ChevronRight size={19} />
+              Review Reservation <ChevronRight size={19} />
             </button>
 
             {showReview && (
@@ -951,12 +818,9 @@ function Home() {
                   <CheckCircle2 size={19} />
                   Details ready for review
                 </div>
-
                 <p className="mt-2 text-sm leading-6 text-gray-600">
-                  Please check your selected date, court, and time before
-                  submitting your reservation.
+                  Please check your selected date, court, and time before submitting your reservation.
                 </p>
-
                 <button
                   onClick={handleConfirmReservation}
                   disabled={bookingLoading || availabilityLoading}
@@ -968,15 +832,11 @@ function Home() {
             )}
 
             {bookingMessage && (
-              <p className="mt-4 rounded-xl bg-[#edf7ef] p-3 text-sm leading-6 text-[#245c43]">
-                {bookingMessage}
-              </p>
+              <p className="mt-4 rounded-xl bg-[#edf7ef] p-3 text-sm leading-6 text-[#245c43]">{bookingMessage}</p>
             )}
 
             {bookingError && (
-              <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-6 text-red-700">
-                {bookingError}
-              </p>
+              <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-6 text-red-700">{bookingError}</p>
             )}
 
             <p className="mt-4 text-center text-xs leading-5 text-gray-400">
@@ -988,14 +848,8 @@ function Home() {
 
       {/* FOOTER */}
       <footer className="mt-10 bg-[#1e392b] px-5 py-8 text-center text-sm text-white md:px-8">
-        <p className="font-bold">
-          Court<span className="text-[#a8d5b5]">Ease</span>
-        </p>
-
-        <p className="mt-2 text-white/60">
-          Making badminton court reservations easier.
-        </p>
-
+        <p className="font-bold">Court<span className="text-[#a8d5b5]">Ease</span></p>
+        <p className="mt-2 text-white/60">Making badminton court reservations easier.</p>
         <p className="mt-4 text-xs text-white/40">
           © {new Date().getFullYear()} CourtEase. All rights reserved.
         </p>

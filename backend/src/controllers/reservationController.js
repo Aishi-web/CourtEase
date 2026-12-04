@@ -1,6 +1,35 @@
 
 const db = require('../config/db');
 
+// GET CURRENT DATE AND TIME IN PHILIPPINES
+const getManilaDateTime = () => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+    }).formatToParts(new Date());
+
+    const values = {};
+
+    parts.forEach((part) => {
+        if (part.type !== 'literal') {
+            values[part.type] = part.value;
+        }
+    });
+
+    return {
+        date: `${values.year}-${values.month}-${values.day}`,
+        year: Number(values.year),
+        month: Number(values.month),
+        minutes: Number(values.hour) * 60 + Number(values.minute)
+    };
+};
+
+
 // CREATE RESERVATION
 const createReservation = async (req, res) => {
     const connection = await db.getConnection();
@@ -15,33 +44,56 @@ const createReservation = async (req, res) => {
             });
         }
 
-        // Validate booking date
-        const today = new Date();
-        const bookingDate = new Date(`${reservation_date}T00:00:00`);
+        // Validate reservation date format
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(reservation_date)) {
+            return res.status(400).json({
+                message: 'Invalid reservation date.'
+            });
+        }
 
+        // Check if the date actually exists
+        const [year, month, day] = reservation_date.split('-').map(Number);
+
+        const checkedDate = new Date(Date.UTC(year, month - 1, day));
+
+        if (checkedDate.toISOString().slice(0, 10) !== reservation_date) {
+            return res.status(400).json({
+                message: 'Invalid reservation date.'
+            });
+        }
+
+        // Get current Philippine date and time
+        const manilaTime = getManilaDateTime();
+
+        // Calculate the last day of next calendar month
         const nextMonthEnd = new Date(
-            today.getFullYear(),
-            today.getMonth() + 2,
-            0
+            Date.UTC(manilaTime.year, manilaTime.month + 1, 0)
         );
 
-        const todayOnly = new Date(
-            today.getFullYear(),
-            today.getMonth(),
-            today.getDate()
-        );
+        const maxBookingDate = nextMonthEnd.toISOString().slice(0, 10);
 
+        // Validate booking date
         if (
-            Number.isNaN(bookingDate.getTime()) ||
-            bookingDate < todayOnly ||
-            bookingDate > nextMonthEnd
+            reservation_date < manilaTime.date ||
+            reservation_date > maxBookingDate
         ) {
             return res.status(400).json({
                 message: 'Bookings are only allowed for today onwards within the current and next calendar month.'
             });
         }
 
-        // Validate time range
+        // Validate time format before calculating minutes
+        if (
+            typeof start_time !== 'string' ||
+            typeof end_time !== 'string' ||
+            !/^\d{2}:\d{2}$/.test(start_time) ||
+            !/^\d{2}:\d{2}$/.test(end_time)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid booking time.'
+            });
+        }
+
         const startMinutes =
             Number(start_time.slice(0, 2)) * 60 +
             Number(start_time.slice(3, 5));
@@ -50,9 +102,8 @@ const createReservation = async (req, res) => {
             Number(end_time.slice(0, 2)) * 60 +
             Number(end_time.slice(3, 5));
 
+        // Validate time range
         if (
-            !/^\d{2}:\d{2}$/.test(start_time) ||
-            !/^\d{2}:\d{2}$/.test(end_time) ||
             startMinutes < 480 ||
             endMinutes > 1200 ||
             endMinutes <= startMinutes ||
@@ -61,6 +112,16 @@ const createReservation = async (req, res) => {
         ) {
             return res.status(400).json({
                 message: 'Invalid booking time. Reservations must be within 8 AM to 8 PM using whole-hour slots.'
+            });
+        }
+
+        // PREVENT BOOKING PAST TIME SLOTS
+        if (
+            reservation_date === manilaTime.date &&
+            startMinutes <= manilaTime.minutes
+        ) {
+            return res.status(400).json({
+                message: 'This time slot has already started or passed. Please select a future time slot.'
             });
         }
 
@@ -219,7 +280,7 @@ const getMyReservations = async (req, res) => {
                 r.court_id,
                 c.court_name,
                 c.court_type,
-                r.reservation_date,
+                DATE_FORMAT(r.reservation_date, '%Y-%m-%d') AS reservation_date,
                 r.start_time,
                 r.end_time,
                 r.total_hours,
