@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
@@ -13,6 +13,7 @@ const API_URL = 'https://courtease-production.up.railway.app';
 
 function MyReservations() {
   const navigate = useNavigate();
+  const isFetchingRef = useRef(false);
 
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +22,10 @@ function MyReservations() {
   const [cancellingId, setCancellingId] = useState(null);
   const [sortBy, setSortBy] = useState('newest');
 
-  async function loadReservations() {
+  // LOAD CUSTOMER RESERVATIONS
+  const loadReservations = useCallback(async (showLoading = true) => {
+    if (isFetchingRef.current) return;
+
     const token = localStorage.getItem('courtease_token');
 
     if (!token) {
@@ -29,7 +33,12 @@ function MyReservations() {
       return;
     }
 
-    setLoading(true);
+    isFetchingRef.current = true;
+
+    if (showLoading) {
+      setLoading(true);
+    }
+
     setError('');
 
     try {
@@ -61,14 +70,53 @@ function MyReservations() {
     } catch (err) {
       setError(err.message || 'Something went wrong.');
     } finally {
-      setLoading(false);
-    }
-  }
+      isFetchingRef.current = false;
 
+      if (showLoading) {
+        setLoading(false);
+      }
+    }
+  }, [navigate]);
+
+  // INITIAL LOAD + AUTOMATIC REFRESH
   useEffect(() => {
     loadReservations();
-  }, []);
 
+    // Refresh every 10 seconds
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadReservations(false);
+      }
+    }, 10000);
+
+    // Refresh when customer returns to the browser tab
+    const handleFocus = () => {
+      loadReservations(false);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadReservations(false);
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibilityChange
+    );
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibilityChange
+      );
+    };
+  }, [loadReservations]);
+
+  // CANCEL RESERVATION
   async function handleCancelReservation(reservationId) {
     const confirmed = window.confirm(
       'Are you sure you want to cancel this reservation?'
@@ -255,7 +303,7 @@ function MyReservations() {
           </div>
 
           <button
-            onClick={loadReservations}
+            onClick={() => loadReservations()}
             disabled={loading}
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-gray-50 disabled:opacity-50"
           >
@@ -287,7 +335,7 @@ function MyReservations() {
             <p>{error}</p>
 
             <button
-              onClick={loadReservations}
+              onClick={() => loadReservations()}
               className="mt-3 font-semibold underline"
             >
               Try Again
