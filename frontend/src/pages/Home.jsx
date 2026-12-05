@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -117,7 +118,7 @@ function Home() {
   // Load all courts and their activation status
   // Refresh court status every 30 seconds
   useEffect(() => {
-    const token = localStorage.getItem('courtease_token')
+    const token = localStorage.getItem('courtease_customer_token')
 
     if (!token) {
       navigate('/login', { replace: true })
@@ -140,7 +141,7 @@ function Home() {
         const data = await response.json()
 
         if (response.status === 401) {
-          localStorage.removeItem('courtease_token')
+          localStorage.removeItem('courtease_customer_token')
           navigate('/login', { replace: true })
           return
         }
@@ -226,7 +227,7 @@ function Home() {
       return
     }
 
-    const token = localStorage.getItem('courtease_token')
+    const token = localStorage.getItem('courtease_customer_token')
 
     if (!token) {
       navigate('/login', { replace: true })
@@ -253,7 +254,7 @@ function Home() {
         const data = await response.json()
 
         if (response.status === 401) {
-          localStorage.removeItem('courtease_token')
+          localStorage.removeItem('courtease_customer_token')
           navigate('/login', { replace: true })
           return
         }
@@ -316,7 +317,7 @@ function Home() {
   }
 
   function handleLogout() {
-    localStorage.removeItem('courtease_token')
+    localStorage.removeItem('courtease_customer_token')
     navigate('/login', { replace: true })
   }
 
@@ -454,7 +455,7 @@ function Home() {
       return
     }
 
-    const token = localStorage.getItem('courtease_token')
+    const token = localStorage.getItem('courtease_customer_token')
 
     if (!token) {
       navigate('/login', { replace: true })
@@ -486,7 +487,7 @@ function Home() {
       const data = await response.json()
 
       if (response.status === 401) {
-        localStorage.removeItem('courtease_token')
+        localStorage.removeItem('courtease_customer_token')
         navigate('/login', { replace: true })
         return
       }

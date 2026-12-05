@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ function Reservations() {
       setLoading(true);
       setError('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_admin_token');
 
       if (!token) {
         navigate('/admin/login');
@@ -71,7 +72,7 @@ function Reservations() {
       setUpdatingId(id);
       setError('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_admin_token');
 
       const response = await fetch(
         `https://courtease-production.up.railway.app/api/reservations/admin/${id}/status`,
@@ -100,7 +101,7 @@ function Reservations() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('courtease_token');
+    localStorage.removeItem('courtease_admin_token');
     localStorage.removeItem('courtease_user');
     navigate('/admin/login');
   };

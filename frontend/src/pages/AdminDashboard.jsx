@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -34,7 +35,7 @@ function AdminDashboard() {
       setLoading(true);
       setError('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_admin_token');
 
       if (!token) {
         navigate('/admin/login');
@@ -69,7 +70,7 @@ function AdminDashboard() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('courtease_token');
+    localStorage.removeItem('courtease_admin_token');
     localStorage.removeItem('courtease_user');
     navigate('/admin/login');
   };

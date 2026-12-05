@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -44,7 +45,7 @@ function AdminLogin() {
         throw new Error(data.message || 'Admin login failed.');
       }
 
-      localStorage.setItem('courtease_token', data.token);
+      localStorage.setItem('courtease_admin_token', data.token);
       localStorage.setItem('courtease_user', JSON.stringify(data.user));
 
       navigate('/admin/dashboard');

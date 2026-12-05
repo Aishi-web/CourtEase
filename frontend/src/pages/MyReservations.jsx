@@ -1,3 +1,4 @@
+
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ function MyReservations() {
   const loadReservations = useCallback(async (showLoading = true) => {
     if (isFetchingRef.current) return;
 
-    const token = localStorage.getItem('courtease_token');
+    const token = localStorage.getItem('courtease_customer_token');
 
     if (!token) {
       navigate('/login', { replace: true });
@@ -54,7 +55,7 @@ function MyReservations() {
       const data = await response.json();
 
       if (response.status === 401) {
-        localStorage.removeItem('courtease_token');
+        localStorage.removeItem('courtease_customer_token');
         navigate('/login', { replace: true });
         return;
       }
@@ -129,7 +130,7 @@ function MyReservations() {
       setError('');
       setSuccess('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_customer_token');
 
       const response = await fetch(
         `${API_URL}/api/reservations/my/${reservationId}/cancel`,
@@ -144,7 +145,7 @@ function MyReservations() {
       const data = await response.json();
 
       if (response.status === 401) {
-        localStorage.removeItem('courtease_token');
+        localStorage.removeItem('courtease_customer_token');
         navigate('/login', { replace: true });
         return;
       }

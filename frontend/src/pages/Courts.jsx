@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -29,7 +30,7 @@ function Courts() {
       setError('');
       setSuccess('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_admin_token');
 
       if (!token) {
         navigate('/admin/login');
@@ -49,7 +50,7 @@ function Courts() {
 
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem('courtease_token');
+          localStorage.removeItem('courtease_admin_token');
           localStorage.removeItem('courtease_user');
           navigate('/admin/login');
           return;
@@ -77,7 +78,7 @@ function Courts() {
       setError('');
       setSuccess('');
 
-      const token = localStorage.getItem('courtease_token');
+      const token = localStorage.getItem('courtease_admin_token');
       const newStatus = Number(court.is_active) === 1 ? 0 : 1;
 
       const response = await fetch(
@@ -112,7 +113,7 @@ function Courts() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('courtease_token');
+    localStorage.removeItem('courtease_admin_token');
     localStorage.removeItem('courtease_user');
     navigate('/admin/login');
   };
